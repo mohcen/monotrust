@@ -1,0 +1,61 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: mvn -B package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monotrust
+          path: target/monotrust.jar
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        keycloak: ["26.7.4", "26.8.3"]
+    env:
+      KC_ADMIN: admin
+      KC_ADMIN_PASSWORD: ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: monotrust
+          path: providers
+      - run: |
+          for each in monoflow:1.2.0 monotheme:0.5.0 monotify:1.4.0 monogate:0.2.0; do
+            name=${each%:*} version=${each#*:}
+            curl -fsSL -o "providers/$name.jar" "https://github.com/mohcen/$name/releases/download/$version/$name-$version.jar"
+          done
+          chmod -R a+rX providers examples
+      - run: >
+          docker run -d --name keycloak --network host
+          -e KC_BOOTSTRAP_ADMIN_USERNAME="$KC_ADMIN" -e KC_BOOTSTRAP_ADMIN_PASSWORD="$KC_ADMIN_PASSWORD"
+          -e KC_PROXY_HEADERS=xforwarded -e KC_SPI_PASSWORD_POLICY__MONOTRUST_LEAKED__URL=http://localhost:8027/range/
+          -v "$PWD/providers:/opt/keycloak/providers:ro"
+          -v "$PWD/examples/realm.json:/opt/keycloak/data/import/trust-realm.json:ro"
+          quay.io/keycloak/keycloak:${{ matrix.keycloak }} start-dev --import-realm --features=workflows
+      - run: |
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:8080/realms/trust && break; sleep 2; done
+          python3 .github/smoke/test_trust.py http://localhost:8080
+          python3 .github/smoke/test_together.py http://localhost:8080
+      - if: failure()
+        run: docker logs keycloak
