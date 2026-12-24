@@ -31,7 +31,7 @@ public final class Device extends CredentialModel {
         Device device = new Device();
         device.setType(TYPE);
         device.setUserLabel(label);
-        device.setCreatedDate(data.firstSeen() * 1000);
+        device.setCreatedDate(data.firstSeen());
         device.setSecretData(json(Map.of("hash", hash)));
         device.data(data);
         return device;

@@ -5,11 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class DeviceDataTest {
 
-    private static final long DAY = 86400;
+    private static final long DAY = 86_400_000;
     private static final long NOW = 1_000 * DAY;
     private static final DeviceData FRESH = new DeviceData("Firefox", "Linux", NOW, NOW, "10.0.0.0/24", "", 0, 0, 0);
 
@@ -53,6 +54,12 @@ class DeviceDataTest {
         for (String value : new String[] {null, "", "id", "id.", ".token", "a.b.c"}) {
             assertNull(DeviceCookie.parse(value));
         }
+    }
+
+    @Test
+    void namesAreUnique() {
+        assertEquals("Firefox", Devices.free("Firefox", Set.of("Chrome")));
+        assertEquals("Firefox (3)", Devices.free("Firefox", Set.of("firefox", "Firefox (2)")));
     }
 
     @Test

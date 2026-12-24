@@ -7,7 +7,7 @@ public record DeviceData(String browser, String os, long firstSeen, long lastSee
                          long trustedAt, long trustedUntil, long declinedAt) {
 
     public boolean trusted(long now, int days, long voidBefore) {
-        return trustedAt > voidBefore && now < trustedUntil && now < trustedAt + seconds(days);
+        return trustedAt > voidBefore && now < trustedUntil && now < trustedAt + millis(days);
     }
 
     public DeviceData seen(long now, String network, String country) {
@@ -15,7 +15,7 @@ public record DeviceData(String browser, String os, long firstSeen, long lastSee
     }
 
     public DeviceData trust(long now, int days) {
-        return new DeviceData(browser, os, firstSeen, lastSeen, network, country, now, now + seconds(days), 0);
+        return new DeviceData(browser, os, firstSeen, lastSeen, network, country, now, now + millis(days), 0);
     }
 
     public DeviceData distrust() {
@@ -27,10 +27,10 @@ public record DeviceData(String browser, String os, long firstSeen, long lastSee
     }
 
     public boolean declinedWithin(long now, int days) {
-        return declinedAt > 0 && now < declinedAt + seconds(days);
+        return declinedAt > 0 && now < declinedAt + millis(days);
     }
 
-    private static long seconds(int days) {
-        return days * 86400L;
+    private static long millis(int days) {
+        return days * 86_400_000L;
     }
 }

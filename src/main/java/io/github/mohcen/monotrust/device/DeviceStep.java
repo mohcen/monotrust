@@ -13,6 +13,7 @@ import org.keycloak.events.EventType;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.models.light.LightweightUserAdapter;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
 public class DeviceStep implements Authenticator {
@@ -28,12 +29,16 @@ public class DeviceStep implements Authenticator {
 
     @Override
     public void authenticate(AuthenticationFlowContext context) {
+        if (LightweightUserAdapter.isLightweightUser(context.getUser())) {
+            context.success();
+            return;
+        }
         Settings settings = settings(context);
         Devices devices = new Devices(context.getSession(), context.getRealm(), context.getUser());
         Device device = record(context, devices, settings);
         int days = settings.perApp("days", DAYS);
         if (days > 0 && settings.flag("offer", true) && SecondFactor.done(context) && !devices.trusted(device, days)
-                && !device.data().declinedWithin(Time.currentTime(), settings.number("askAgainDays", ASK_AGAIN_DAYS))) {
+                && !device.data().declinedWithin(Time.currentTimeMillis(), settings.number("askAgainDays", ASK_AGAIN_DAYS))) {
             context.challenge(context.form().setAttribute("monotrustDays", days)
                     .setAttribute("monotrustDevice", device.getUserLabel()).createForm("monotrust-device.ftl"));
         } else {
@@ -54,12 +59,10 @@ public class DeviceStep implements Authenticator {
             return;
         }
         if (trust) {
-            devices.save(device, device.data().trust(Time.currentTime(), days));
-            EventBuilder event = context.getEvent().clone().event(EventType.UPDATE_CREDENTIAL);
-            event.user(context.getUser()).detail(Details.CREDENTIAL_TYPE, Device.TYPE)
-                    .detail(Details.CREDENTIAL_USER_LABEL, device.getUserLabel()).success();
+            devices.save(device, device.data().trust(Time.currentTimeMillis(), days));
+            tell(context, device, "monotrust_trusted", "true");
         } else {
-            devices.save(device, device.data().decline(Time.currentTime()));
+            devices.save(device, device.data().decline(Time.currentTimeMillis()));
         }
         Meters.count("offers", "answer", trust ? "yes" : "no");
         finish(context, trust);
@@ -83,6 +86,7 @@ public class DeviceStep implements Authenticator {
         } else {
             boolean familiar = devices.all().stream().anyMatch(each -> devices.network().equals(each.data().network()));
             device = devices.add(country, settings.number("maxDevices", MAX_DEVICES));
+            tell(context, device, "monotrust_device", state);
             if (!first && settings.flag("alert", true) && !(familiar && settings.flag("quietOnKnownNetwork", false))) {
                 DeviceAlert.send(context, device);
             }
@@ -91,6 +95,12 @@ public class DeviceStep implements Authenticator {
         login.setAuthNote(STATE, state);
         Meters.count("logins", "device", state);
         return device;
+    }
+
+    private static void tell(AuthenticationFlowContext context, Device device, String detail, String value) {
+        context.getEvent().clone().event(EventType.UPDATE_CREDENTIAL).user(context.getUser())
+                .detail(Details.CREDENTIAL_TYPE, Device.TYPE).detail(Details.CREDENTIAL_USER_LABEL, device.getUserLabel())
+                .detail(detail, value).success();
     }
 
     private static void finish(AuthenticationFlowContext context, boolean trusted) {

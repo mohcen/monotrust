@@ -46,7 +46,7 @@ final class DeviceAlert {
         facts.put("device", device.getUserLabel());
         facts.put("ip", session.getContext().getConnection().getRemoteAddr());
         facts.put("time", DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG, FormatStyle.SHORT).withLocale(locale)
-                .format(Instant.ofEpochSecond(device.data().firstSeen()).atOffset(ZoneOffset.UTC)) + " UTC");
+                .format(Instant.ofEpochMilli(device.data().firstSeen()).atOffset(ZoneOffset.UTC)) + " UTC");
         facts.put("link", session.getContext().getUri().getBaseUriBuilder().path("realms").path(realm.getName())
                 .path("account").path("account-security").path("signing-in").build().toString());
         ExecutorService executor = session.getProvider(ExecutorsProvider.class).getExecutor("monotrust-mail");

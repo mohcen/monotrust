@@ -4,13 +4,17 @@ import io.github.mohcen.monotrust.support.Hashes;
 import io.github.mohcen.monotrust.support.Networks;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.keycloak.common.util.SecretGenerator;
 import org.keycloak.common.util.Time;
 import org.keycloak.credential.CredentialModel;
 import org.keycloak.device.DeviceRepresentationProvider;
 import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.ModelDuplicateException;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.representations.account.DeviceRepresentation;
@@ -18,7 +22,7 @@ import org.keycloak.representations.account.DeviceRepresentation;
 public final class Devices {
 
     private static final Comparator<Device> LEAST_USEFUL = Comparator
-            .comparing((Device device) -> device.data().trustedUntil() > Time.currentTime())
+            .comparing((Device device) -> device.data().trustedUntil() > Time.currentTimeMillis())
             .thenComparing(device -> device.data().lastSeen());
 
     private final KeycloakSession session;
@@ -48,17 +52,16 @@ public final class Devices {
         List<Device> known = all();
         known.stream().sorted(LEAST_USEFUL).limit(Math.max(0, known.size() - Math.max(1, max) + 1L)).forEach(this::remove);
         DeviceRepresentation client = client();
-        long now = Time.currentTime();
+        long now = Time.currentTimeMillis();
         DeviceData data = new DeviceData(browser(client), os(client), now, now, network(), country, 0, 0, 0);
         String token = SecretGenerator.getInstance().randomBytesHex(32);
-        CredentialModel saved = user.credentialManager()
-                .createStoredCredential(Device.create(label(data), Hashes.sha256(token), data));
+        CredentialModel saved = store(label(data), Hashes.sha256(token), data);
         new DeviceCookie(saved.getId(), token).write(session, realm, user);
         return Device.of(saved);
     }
 
     public void seen(Device device, String country) {
-        save(device, device.data().seen(Time.currentTime(), network(), country));
+        save(device, device.data().seen(Time.currentTimeMillis(), network(), country));
         DeviceCookie.read(session, user).write(session, realm, user);
     }
 
@@ -68,7 +71,7 @@ public final class Devices {
     }
 
     public boolean trusted(Device device, int days) {
-        return device.data().trusted(Time.currentTime(), days, voidBefore());
+        return device.data().trusted(Time.currentTimeMillis(), days, voidBefore());
     }
 
     public void distrustAll() {
@@ -81,12 +84,28 @@ public final class Devices {
 
     private long voidBefore() {
         long password = stored(CredentialModel.PASSWORD).map(CredentialModel::getCreatedDate)
-                .mapToLong(created -> created == null ? 0 : created / 1000).max().orElse(0);
-        return Math.max(password, Math.max(realm.getNotBefore(), session.users().getNotBeforeOfUser(realm, user)));
+                .mapToLong(created -> created == null ? 0 : created).max().orElse(0);
+        return Math.max(password, 1000L * Math.max(realm.getNotBefore(), session.users().getNotBeforeOfUser(realm, user)));
     }
 
     private Stream<CredentialModel> stored(String type) {
         return user.credentialManager().getStoredCredentialsByTypeStream(type);
+    }
+
+    private CredentialModel store(String name, String hash, DeviceData data) {
+        Set<String> taken = user.credentialManager().getStoredCredentialsStream().map(CredentialModel::getUserLabel)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        try {
+            return user.credentialManager().createStoredCredential(Device.create(free(name, taken), hash, data));
+        } catch (ModelDuplicateException e) {
+            String other = name + " " + SecretGenerator.getInstance().randomBytesHex(3);
+            return user.credentialManager().createStoredCredential(Device.create(other, hash, data));
+        }
+    }
+
+    static String free(String name, Set<String> taken) {
+        return Stream.iterate(1, number -> number + 1).map(number -> number == 1 ? name : name + " (" + number + ")")
+                .filter(label -> taken.stream().noneMatch(label::equalsIgnoreCase)).findFirst().orElseThrow();
     }
 
     private void remove(Device device) {
