@@ -73,7 +73,8 @@
       ],
       "attributes": {
         "minimum.acr.value": "strong",
-        "monotheme.preset": "graphite"
+        "monotheme.preset": "graphite",
+        "monotrust.days": "0"
       }
     }
   ],
