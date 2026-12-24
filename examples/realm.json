@@ -1,0 +1,292 @@
+{
+  "realm": "trust",
+  "enabled": true,
+  "displayName": "Example",
+  "sslRequired": "none",
+  "resetPasswordAllowed": true,
+  "registrationAllowed": true,
+  "bruteForceProtected": true,
+  "failureFactor": 30,
+  "quickLoginCheckMilliSeconds": 1,
+  "smtpServer": {
+    "host": "127.0.0.1",
+    "port": "8026",
+    "from": "noreply@example.org"
+  },
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "de",
+    "fa"
+  ],
+  "defaultLocale": "en",
+  "passwordPolicy": "length(8) and monotrust-leaked(1)",
+  "browserFlow": "sign-in",
+  "attributes": {
+    "acr.loa.map": "{\"password\": 1, \"strong\": 2}"
+  },
+  "clients": [
+    {
+      "clientId": "shop",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost/shop"
+      ],
+      "attributes": {
+        "monotheme.preset": "meadow"
+      }
+    },
+    {
+      "clientId": "intranet",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost/intranet"
+      ],
+      "attributes": {
+        "monotrust.days": "7",
+        "monotheme.preset": "horizon"
+      }
+    },
+    {
+      "clientId": "kiosk",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost/kiosk"
+      ],
+      "attributes": {
+        "monotrust.days": "0"
+      }
+    },
+    {
+      "clientId": "bank",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost/bank"
+      ],
+      "attributes": {
+        "minimum.acr.value": "strong",
+        "monotheme.preset": "graphite"
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "sign-in",
+      "description": "Second factor only when needed",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "flowAlias": "sign-in forms"
+        }
+      ]
+    },
+    {
+      "alias": "sign-in forms",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "flowAlias": "password"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "flowAlias": "blocked networks"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "flowAlias": "step-up"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 40,
+          "userSetupAllowed": false,
+          "flowAlias": "when needed"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 50,
+          "userSetupAllowed": false,
+          "authenticator": "monotrust-device",
+          "authenticatorConfig": "browser"
+        }
+      ]
+    },
+    {
+      "alias": "password",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-level-of-authentication",
+          "authenticatorConfig": "level 1"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "auth-username-password-form"
+        }
+      ]
+    },
+    {
+      "alias": "blocked networks",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "monotrust-check",
+          "authenticatorConfig": "blocked"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "deny-access-authenticator"
+        }
+      ]
+    },
+    {
+      "alias": "step-up",
+      "description": "Always for apps that ask for the strong level",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-level-of-authentication",
+          "authenticatorConfig": "level 2"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    },
+    {
+      "alias": "when needed",
+      "description": "",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-user-configured"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "monotrust-check",
+          "authenticatorConfig": "signals"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "level 1",
+      "config": {
+        "loa-condition-level": "1",
+        "loa-max-age": "36000"
+      }
+    },
+    {
+      "alias": "level 2",
+      "config": {
+        "loa-condition-level": "2",
+        "loa-max-age": "300"
+      }
+    },
+    {
+      "alias": "blocked",
+      "config": {
+        "signals": "listed-network",
+        "listedNetworks": "203.0.113.0/24"
+      }
+    },
+    {
+      "alias": "signals",
+      "config": {
+        "signals": "untrusted-browser##failed-logins##new-country",
+        "failures": "3",
+        "countryHeader": "X-Country",
+        "skipAfterSecondFactor": "true"
+      }
+    },
+    {
+      "alias": "browser",
+      "config": {
+        "days": "30",
+        "countryHeader": "X-Country"
+      }
+    }
+  ]
+}
