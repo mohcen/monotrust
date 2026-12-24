@@ -85,7 +85,7 @@ public final class Devices {
     private long voidBefore() {
         long password = stored(CredentialModel.PASSWORD).map(CredentialModel::getCreatedDate)
                 .mapToLong(created -> created == null ? 0 : created).max().orElse(0);
-        return Math.max(password, 1000L * Math.max(realm.getNotBefore(), session.users().getNotBeforeOfUser(realm, user)));
+        return Math.max(password, 999 + 1000L * Math.max(realm.getNotBefore(), session.users().getNotBeforeOfUser(realm, user)));
     }
 
     private Stream<CredentialModel> stored(String type) {
