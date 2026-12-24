@@ -41,7 +41,7 @@ jobs:
           name: monotrust
           path: providers
       - run: |
-          for each in monoflow:1.2.0 monotheme:0.5.0 monotify:1.4.0 monogate:0.2.0; do
+          for each in monoflow:1.2.0 monotheme:0.5.0 monogate:0.2.0; do
             name=${each%:*} version=${each#*:}
             curl -fsSL -o "providers/$name.jar" "https://github.com/mohcen/$name/releases/download/$version/$name-$version.jar"
           done

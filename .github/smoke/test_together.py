@@ -10,6 +10,8 @@ from test_trust import CHROME, Computer, Person, base, example
 NAME = "together"
 api = Admin(base, NAME, test_trust.admin.login["username"], test_trust.admin.login["password"])
 
+MONOTIFY = any(p["id"] == "monotify-otp" for p in test_trust.admin.call("GET", "/authentication/authenticator-providers"))
+
 
 def together():
     realm = json.loads(json.dumps(example))
@@ -17,7 +19,7 @@ def together():
                  roles=dict(realm=[dict(name="banker")]))
     for flow in realm["authenticationFlows"]:
         for step in flow["authenticationExecutions"]:
-            if step.get("authenticator") == "auth-otp-form":
+            if MONOTIFY and step.get("authenticator") == "auth-otp-form":
                 step.update(authenticator="monotify-otp", authenticatorConfig="codes")
     outer = next(f for f in realm["authenticationFlows"] if f["alias"] == "sign-in")
     login = dict(outer, alias="sign-in login", topLevel=False)
@@ -33,6 +35,8 @@ def together():
 
 
 def code(person, seen):
+    if not MONOTIFY:
+        return test_trust.code()
     for _ in range(60):
         found = [m for m in MAILS if m["to"] == person.mail and "New sign-in" not in m["subject"]]
         if len(found) > seen:
@@ -42,8 +46,8 @@ def code(person, seen):
 
 
 def main():
-    person, here, there = Person("both", second=False, api=api), Computer(name=NAME), Computer(CHROME, "192.0.2.80", name=NAME)
-    here.password(person).shows("Enter")
+    person, here, there = Person("both", second=not MONOTIFY, api=api), Computer(name=NAME), Computer(CHROME, "192.0.2.80", name=NAME)
+    here.password(person).asked()
     here.send(otp=code(person, 0)).shows("Trust this browser?")
     assert "monotheme" in here.page and "monotrust-text" in here.page
     here.send(trust="yes").done()
@@ -71,11 +75,12 @@ if __name__ == "__main__":
     start_mail()
     api.create_realm(together())
     try:
+        api.call("PUT", "", dict(api.call("GET", ""), otpPolicyCodeReusable=True))
         profile = api.call("GET", "/users/profile")
         api.call("PUT", "/users/profile", dict(profile, unmanagedAttributePolicy="ADMIN_VIEW"))
         for workflow in json.loads(pathlib.Path(__file__).parents[2].joinpath("examples/workflows.json").read_text()):
             api.call("POST", "/workflows", workflow)
         main()
-        print("ok")
+        print("ok with monotify" if MONOTIFY else "ok without monotify")
     finally:
         api.delete_realm(NAME)
