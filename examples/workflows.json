@@ -1,0 +1,15 @@
+[
+  {
+    "name": "new-browser",
+    "on": "user-event(UPDATE_CREDENTIAL)",
+    "if": "event-detail(monotrust_device=new)",
+    "steps": [
+      {
+        "uses": "set-user-attribute-template",
+        "with": {
+          "last_new_browser": "${eventDetail.credential_user_label} from ${eventIp}"
+        }
+      }
+    ]
+  }
+]
