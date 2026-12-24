@@ -172,6 +172,13 @@ def password_change_ends_trust():
     here.password(person).asked()
 
 
+def admin_signs_out():
+    person, here = Person("out"), Computer()
+    here.trust(person)
+    admin.call("POST", f"/users/{person.id}/logout")
+    here.password(person).asked()
+
+
 def user_removes_browser():
     person, here = Person("remove"), Computer()
     here.trust(person)
@@ -193,6 +200,8 @@ def without_second_factor():
     here.password(person).done()
     here.password(person).done()
     assert person.details()["monotrust_trusted"] == "false" and len(person.devices()) == 1
+    here.start("shop", "auth", kc_action="UPDATE_PASSWORD")
+    assert 'name="password-new"' in here.page, re.sub("<[^>]+>", " ", here.page)[-300:]
 
 
 def strict_app():
@@ -299,7 +308,7 @@ def mail_down():
 
 
 TESTS = [trusted_browser_skips, apps_differ, shared_browser, stolen_or_broken_cookie, password_change_ends_trust,
-         user_removes_browser, without_second_factor, strict_app, new_browser_mail, failed_logins, other_country,
+         admin_signs_out, user_removes_browser, without_second_factor, strict_app, new_browser_mail, failed_logins, other_country,
          listed_network, action_in_between, many_browsers, reload_page, leaked_password, mail_down]
 
 if __name__ == "__main__":
