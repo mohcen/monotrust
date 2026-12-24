@@ -57,6 +57,16 @@ class DeviceDataTest {
     }
 
     @Test
+    void appsDoNotChangeEachOther() {
+        DeviceData old = FRESH.trust(NOW, 30);
+        long later = NOW + 8 * DAY;
+        assertFalse(old.trusted(later, 7, 0));
+        assertTrue(old.decline(later).trusted(later, 30, 0));
+        assertTrue(old.trust(later, 7).trusted(NOW + 29 * DAY, 30, 0));
+        assertFalse(old.trust(later, 7).trusted(later + 7 * DAY, 7, 0));
+    }
+
+    @Test
     void namesAreUnique() {
         assertEquals("Firefox", Devices.free("Firefox", Set.of("Chrome")));
         assertEquals("Firefox (3)", Devices.free("Firefox", Set.of("firefox", "Firefox (2)")));

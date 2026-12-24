@@ -5,6 +5,7 @@ import java.util.Set;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticatorFactory;
 import org.keycloak.authentication.Authenticator;
+import org.keycloak.authentication.AuthenticatorUtil;
 import org.keycloak.models.AuthenticationExecutionModel;
 import org.keycloak.sessions.CommonClientSessionModel.ExecutionStatus;
 
@@ -18,6 +19,9 @@ public final class SecondFactor {
     }
 
     public static boolean done(AuthenticationFlowContext context) {
+        if (AuthenticatorUtil.getAuthnCredentials(context.getAuthenticationSession()).stream().anyMatch(CATEGORIES::contains)) {
+            return true;
+        }
         Map<String, ExecutionStatus> statuses = context.getAuthenticationSession().getExecutionStatus();
         return statuses.entrySet().stream().filter(entry -> entry.getValue() == ExecutionStatus.SUCCESS)
                 .map(entry -> context.getRealm().getAuthenticationExecutionById(entry.getKey()))

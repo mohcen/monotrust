@@ -61,7 +61,9 @@ public final class Devices {
     }
 
     public void seen(Device device, String country) {
-        save(device, device.data().seen(Time.currentTimeMillis(), network(), country));
+        if (!device.data().sameAs(Time.currentTimeMillis(), network(), country)) {
+            save(device, device.data().seen(Time.currentTimeMillis(), network(), country));
+        }
         DeviceCookie.read(session, user).write(session, realm, user);
     }
 
