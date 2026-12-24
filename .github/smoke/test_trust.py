@@ -179,6 +179,44 @@ def admin_signs_out():
     here.password(person).asked()
 
 
+def second_factor_removed():
+    for remove in ("admin", "user"):
+        person, here = Person("lost"), Computer()
+        here.trust(person)
+        otp, = [c for c in person.api.call("GET", f"/users/{person.id}/credentials") if c["type"] == "otp"]
+        assert json.loads(person.devices()[0]["credentialData"])["trustedUntil"] > 0
+        if remove == "admin":
+            admin.call("DELETE", f"/users/{person.id}/credentials/{otp['id']}")
+        else:
+            here.start("shop", "auth", kc_action="delete_credential:" + otp["id"])
+            if 'name="otp"' in here.page:
+                here.second()
+            here.send(accept="on").done()
+        assert json.loads(person.devices()[0]["credentialData"])["trustedUntil"] == 0, remove
+
+
+def admin_removes_browser():
+    person, here, there = Person("one-less"), Computer(), Computer(CHROME)
+    here.trust(person)
+    there.trust(person)
+    device, = [d for d in person.devices() if d["userLabel"].startswith("Chrome")]
+    admin.call("DELETE", f"/users/{person.id}/credentials/{device['id']}")
+    there.password(person).asked()
+    here.password(person).done()
+
+
+def actions_without_second_factor():
+    person, here = Person("simple", second=False), Computer()
+    here.password(person).done()
+    here.start("shop", "auth", kc_action="CONFIGURE_TOTP")
+    assert 'name="totpSecret"' in here.page, re.sub("<[^>]+>", " ", here.page)[-300:]
+    here.password(person).done()
+    here.start("shop", "auth", kc_action="delete_credential:" + person.devices()[0]["id"])
+    assert 'name="accept"' in here.page, re.sub("<[^>]+>", " ", here.page)[-300:]
+    here.send(accept="on").done()
+    assert not person.devices()
+
+
 def user_removes_browser():
     person, here = Person("remove"), Computer()
     here.trust(person)
@@ -308,7 +346,7 @@ def mail_down():
 
 
 TESTS = [trusted_browser_skips, apps_differ, shared_browser, stolen_or_broken_cookie, password_change_ends_trust,
-         admin_signs_out, user_removes_browser, without_second_factor, strict_app, new_browser_mail, failed_logins, other_country,
+         admin_signs_out, second_factor_removed, admin_removes_browser, actions_without_second_factor, user_removes_browser, without_second_factor, strict_app, new_browser_mail, failed_logins, other_country,
          listed_network, action_in_between, many_browsers, reload_page, leaked_password, mail_down]
 
 if __name__ == "__main__":
