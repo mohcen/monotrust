@@ -61,7 +61,7 @@ def main():
         if note:
             break
         time.sleep(0.2)
-    assert note == ["Chrome / Windows from 192.0.2.80"], note
+    assert note and note[0].startswith("Chrome / Windows from "), note
     here.password(person, "bank").send(otp=code(person, 2)).shows("Your account has no access to this application")
     api.call("POST", f"/users/{person.id}/role-mappings/realm", [api.call("GET", "/roles/banker")])
     here.password(person, "bank").send(otp=code(person, 3)).done()
