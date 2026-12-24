@@ -8,7 +8,6 @@ import org.keycloak.events.Event;
 import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.EventType;
 import org.keycloak.events.admin.AdminEvent;
-import org.keycloak.events.admin.OperationType;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
@@ -17,8 +16,8 @@ public class TrustGuard implements EventListenerProvider {
 
     private static final Set<EventType> TYPES = Set.of(EventType.UPDATE_CREDENTIAL, EventType.REMOVE_CREDENTIAL,
             EventType.UPDATE_PASSWORD, EventType.RESET_PASSWORD, EventType.REMOVE_TOTP);
-    private static final Pattern RESET = Pattern.compile("users/([^/]+)/(reset-password|disable-credential-types)");
-    private static final Pattern CREDENTIAL = Pattern.compile("users/([^/]+)/credentials/[^/]+");
+    private static final Pattern CHANGE = Pattern.compile(
+            "users/([^/]+)/(reset-password|disable-credential-types|credentials/[^/]+)");
 
     private final KeycloakSession session;
 
@@ -35,7 +34,8 @@ public class TrustGuard implements EventListenerProvider {
 
     @Override
     public void onEvent(AdminEvent event, boolean includeRepresentation) {
-        String user = event.getError() == null ? user(event.getOperationType(), event.getResourcePath()) : null;
+        boolean browser = event.getDetails() != null && Device.TYPE.equals(event.getDetails().get(Details.CREDENTIAL_TYPE));
+        String user = event.getError() == null && !browser ? user(event.getResourcePath()) : null;
         if (user != null) {
             distrust(event.getRealmId(), user);
         }
@@ -53,16 +53,12 @@ public class TrustGuard implements EventListenerProvider {
         };
     }
 
-    static String user(OperationType operation, String path) {
+    static String user(String path) {
         if (path == null) {
             return null;
         }
-        Matcher reset = RESET.matcher(path);
-        if (reset.matches()) {
-            return reset.group(1);
-        }
-        Matcher credential = CREDENTIAL.matcher(path);
-        return operation == OperationType.DELETE && credential.matches() ? credential.group(1) : null;
+        Matcher change = CHANGE.matcher(path);
+        return change.matches() ? change.group(1) : null;
     }
 
     private void distrust(String realmId, String userId) {

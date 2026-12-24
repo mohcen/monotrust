@@ -7,7 +7,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.keycloak.events.Event;
 import org.keycloak.events.EventType;
-import org.keycloak.events.admin.OperationType;
 
 class TrustGuardTest {
 
@@ -24,11 +23,11 @@ class TrustGuardTest {
 
     @Test
     void adminEvents() {
-        assertEquals("42", TrustGuard.user(OperationType.ACTION, "users/42/reset-password"));
-        assertEquals("42", TrustGuard.user(OperationType.DELETE, "users/42/credentials/7"));
-        assertNull(TrustGuard.user(OperationType.UPDATE, "users/42/credentials/7"));
-        assertNull(TrustGuard.user(OperationType.UPDATE, "users/42"));
-        assertNull(TrustGuard.user(OperationType.UPDATE, null));
+        assertEquals("42", TrustGuard.user("users/42/reset-password"));
+        assertEquals("42", TrustGuard.user("users/42/credentials/7"));
+        assertNull(TrustGuard.user("users/42/credentials/7/userLabel"));
+        assertNull(TrustGuard.user("users/42"));
+        assertNull(TrustGuard.user(null));
     }
 
     private static void check(boolean expected, EventType type, String credential) {
